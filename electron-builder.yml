@@ -1,0 +1,70 @@
+# electron-builder configuration for Cue installers.
+
+appId: com.cue.overlay
+productName: Cue
+copyright: "Copyright (c) 2026 Cue contributors"
+
+directories:
+  output: dist
+  buildResources: resources
+
+compression: maximum
+
+files:
+  - out/main/**/*
+  - out/preload/**/*
+  - out/renderer/**/*
+  - node_modules/**/*
+  - "!out/**/*.tsbuildinfo"
+  - "!node_modules/*/{CHANGELOG.md,README.md,readme.md}"
+  - "!node_modules/*/{test,__tests__,tests,powered-test,example,examples}"
+  - "!node_modules/.cache"
+  - "!**/*.{ts,tsx,map}"
+
+win:
+  target:
+    - target: nsis
+      arch:
+        - x64
+  icon: resources/icon.ico
+
+mac:
+  target:
+    - target: dmg
+      arch:
+        - x64
+        - arm64
+    - target: zip
+      arch:
+        - x64
+        - arm64
+  icon: resources/icon.png
+  category: public.app-category.productivity
+
+linux:
+  target:
+    - target: AppImage
+      arch:
+        - x64
+    - target: deb
+      arch:
+        - x64
+  icon: resources/icon.png
+  category: Utility
+  synopsis: AI visual guidance overlay
+
+nsis:
+  oneClick: false
+  allowToChangeInstallationDirectory: true
+  perMachine: false
+  createDesktopShortcut: true
+  createStartMenuShortcut: true
+  shortcutName: "Cue"
+  runAfterFinish: false
+  deleteAppDataOnUninstall: false
+  include: build/installer.nsh
+  installerLanguages:
+    - en_US
+  displayLanguageSelector: false
+
+npmRebuild: false

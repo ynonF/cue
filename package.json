@@ -1,0 +1,49 @@
+{
+  "name": "cue",
+  "version": "0.1.0",
+  "description": "Invisible AI visual guide overlay for complex software",
+  "license": "MIT",
+  "author": "ynonF",
+  "homepage": "https://github.com/ynonF/cue#readme",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/ynonF/cue.git"
+  },
+  "bugs": {
+    "url": "https://github.com/ynonF/cue/issues"
+  },
+  "main": "./out/main/index.js",
+  "scripts": {
+    "dev": "electron-vite dev",
+    "build": "electron-vite build",
+    "preview": "electron-vite preview",
+    "start": "electron-vite dev",
+    "generate-icon": "node scripts/generate-icon.mjs",
+    "dist": "npm run generate-icon && electron-vite build && electron-builder --config electron-builder.yml",
+    "dist:win": "npm run generate-icon && electron-vite build && electron-builder --win --config electron-builder.yml",
+    "dist:win:fast": "electron-vite build && electron-builder --win --config electron-builder.yml",
+    "dist:linux": "npm run generate-icon && electron-vite build && electron-builder --linux --config electron-builder.yml",
+    "dist:mac": "npm run generate-icon && electron-vite build && electron-builder --mac --config electron-builder.yml",
+    "deploy:installed": "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/deploy-installed.ps1"
+  },
+  "dependencies": {
+    "framer-motion": "^11.2.10",
+    "react": "^18.3.1",
+    "react-dom": "^18.3.1"
+  },
+  "devDependencies": {
+    "@types/node": "^20.14.2",
+    "@types/react": "^18.3.3",
+    "@types/react-dom": "^18.3.0",
+    "@vitejs/plugin-react": "^4.3.0",
+    "autoprefixer": "^10.4.19",
+    "electron": "^31.0.2",
+    "electron-builder": "^24.13.3",
+    "electron-vite": "^2.3.0",
+    "png-to-ico": "^2.1.8",
+    "postcss": "^8.4.38",
+    "tailwindcss": "^3.4.4",
+    "typescript": "^5.4.5",
+    "vite": "^5.2.13"
+  }
+}
