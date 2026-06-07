@@ -1,7 +1,7 @@
 {
   "name": "cue",
   "version": "0.1.1",
-  "description": "Invisible AI visual guide overlay for complex software",
+  "description": "Open-source desktop assistant that visually shows users where to click in software",
   "license": "MIT",
   "author": {
     "name": "ynonF",
