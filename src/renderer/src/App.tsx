@@ -69,6 +69,7 @@ export default function App(): React.JSX.Element {
   const [activeApp, setActiveApp] = useState('')
   const [settings, setSettings] = useState<AppSettings | null>(null)
   const [guides, setGuides] = useState<Guide[]>([])
+  const [ragHit, setRagHit] = useState<string | null>(null)
   const isActivating = useRef(false)
   const isStepRunning = useRef(false)
   const lastInstructionRef = useRef('')
@@ -151,10 +152,11 @@ export default function App(): React.JSX.Element {
   }, [])
 
   /** Shared: hide UI, screenshot, query, classify the outcome. */
-  const captureAndQuery = useCallback(async (prompt: string): Promise<StepOutcome> => {
+  const captureAndQuery = useCallback(async (prompt: string, skipRag = false): Promise<StepOutcome> => {
     try {
       setResult(null)
       setError(null)
+      setRagHit(null)
       setAppState('idle')
       await window.electronAPI.toggleClickThrough(true)
       await waitForPaint()
@@ -163,7 +165,8 @@ export default function App(): React.JSX.Element {
       setAppState('processing')
       await window.electronAPI.toggleClickThrough(false)
 
-      const result = await window.electronAPI.queryOllama({ prompt, imageBase64: base64 })
+      const result = await window.electronAPI.queryOllama({ prompt, imageBase64: base64, skipRag })
+      if (result.ragHit) setRagHit(result.ragHit)
       if (!isActionableResult(result)) {
         return { kind: 'notfound', message: result.instruction || 'Not visible or ambiguous - describe the target more specifically' }
       }
@@ -210,6 +213,28 @@ export default function App(): React.JSX.Element {
       isStepRunning.current = false
     }
   }, [captureAndQuery, showGuidanceResult])
+
+  /** Retry the last query with RAG disabled — user dismissed a bad guide hit. */
+  const handleRetryWithoutGuide = useCallback(async () => {
+    if (!originalPrompt || isStepRunning.current) return
+    isStepRunning.current = true
+    setRagHit(null)
+    try {
+      const out = await captureAndQuery(originalPrompt, true)
+      if (out.kind === 'found') {
+        lastInstructionRef.current = out.result.instruction
+        recordedStepsRef.current = [{ instruction: out.result.instruction }]
+        await showGuidanceResult(out.result)
+      } else if (out.kind === 'cancelled') {
+        setAppState('triggered')
+      } else {
+        setError(out.message)
+        setAppState('triggered')
+      }
+    } finally {
+      isStepRunning.current = false
+    }
+  }, [originalPrompt, captureAndQuery, showGuidanceResult])
 
   /** Run one step of an active replay (relocates the stored control live). */
   const runReplayStep = useCallback(async (index: number): Promise<void> => {
@@ -472,6 +497,8 @@ export default function App(): React.JSX.Element {
             onDeleteGuide={handleDeleteGuide}
             onDismiss={dismiss}
             onCancel={dismiss}
+            ragHit={ragHit}
+            onRetryWithoutGuide={handleRetryWithoutGuide}
           />
         )}
       </AnimatePresence>

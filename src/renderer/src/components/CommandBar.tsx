@@ -61,6 +61,8 @@ interface Props {
   onDeleteGuide: (id: string) => Promise<void>
   onDismiss: () => void
   onCancel: () => void
+  ragHit?: string | null
+  onRetryWithoutGuide?: () => void
 }
 
 // ── Icons ─────────────────────────────────────────────────────────────────────
@@ -707,6 +709,7 @@ export function CommandBar({
   onSaveSettings, onTestProvider, onSubmit,
   onStartGuide, onImportGuide, onExportGuide, onDeleteGuide,
   onDismiss, onCancel,
+  ragHit, onRetryWithoutGuide,
 }: Props): React.JSX.Element {
   const [value, setValue] = useState('')
   const [elapsed, setElapsed] = useState(0)
@@ -932,6 +935,44 @@ export function CommandBar({
           </AnimatePresence>
         </div>
         )}
+
+        <AnimatePresence>
+          {ragHit && (
+            <motion.div
+              initial={{ height: 0, opacity: 0 }}
+              animate={{ height: 'auto', opacity: 1 }}
+              exit={{ height: 0, opacity: 0 }}
+              style={{
+                display: 'flex', alignItems: 'center', justifyContent: 'space-between',
+                gap: 8, padding: '6px 10px',
+                background: 'rgba(251,191,36,0.08)',
+                border: '1px solid rgba(251,191,36,0.22)',
+                borderRadius: 8, marginTop: 6, overflow: 'hidden',
+              }}
+            >
+              <span style={{ fontSize: 11.5, color: 'rgba(251,191,36,0.9)', lineHeight: 1.4, minWidth: 0 }}>
+                <span style={{ opacity: 0.6 }}>Guide used: </span>
+                <span style={{ fontWeight: 650 }}>{ragHit}</span>
+              </span>
+              <button
+                type="button"
+                onClick={onRetryWithoutGuide}
+                title="Retry using only the screenshot, ignoring this guide"
+                style={{
+                  flexShrink: 0,
+                  height: 24, padding: '0 9px',
+                  background: 'rgba(251,191,36,0.15)',
+                  border: '1px solid rgba(251,191,36,0.35)',
+                  borderRadius: 6,
+                  color: 'rgba(251,191,36,0.95)',
+                  fontSize: 11, fontWeight: 700, cursor: 'pointer', whiteSpace: 'nowrap',
+                }}
+              >
+                Retry without guide
+              </button>
+            </motion.div>
+          )}
+        </AnimatePresence>
 
         <AnimatePresence>
           {error && (

@@ -7,12 +7,14 @@ export interface OllamaResult {
   source?: 'uia' | 'ollama' | 'cli' | 'cross_checked' | 'verified_crop' | 'anthropic' | 'openai' | 'gemini' | 'openai-compat'
   confidence?: number
   verified?: boolean
+  ragHit?: string
 }
 
 export interface OllamaQueryPayload {
   prompt: string
   imageBase64: string
   appName?: string
+  skipRag?: boolean
 }
 
 export interface AbsoluteBounds {

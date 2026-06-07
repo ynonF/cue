@@ -535,12 +535,13 @@ function setupIpcHandlers(): void {
       const imageSize = getImageSize(imageBase64)
       const provider = getActiveProvider()
       const providerCacheKey = getProviderCacheKey()
+      const skipRag = payload?.skipRag ?? false
 
       dbg('[query] prompt:', prompt, '| app:', appName, '| provider:', providerCacheKey)
 
       if (!prompt) return notVisibleResult('Empty prompt')
 
-      const cached = getCached(prompt, appName, imageBase64, providerCacheKey)
+      const cached = skipRag ? null : getCached(prompt, appName, imageBase64, providerCacheKey)
       if (cached) { dbg('[cache] HIT'); return cached }
 
       currentQueryController?.abort('superseded')
@@ -548,8 +549,8 @@ function setupIpcHandlers(): void {
       currentQueryController = controller
 
       try {
-        const result = await runGrounding(prompt, imageBase64, appName, imageSize, controller, provider)
-        if (!controller.signal.aborted && result.verified && !isZeroBox(result)) {
+        const result = await runGrounding(prompt, imageBase64, appName, imageSize, controller, provider, skipRag)
+        if (!skipRag && !controller.signal.aborted && result.verified && !isZeroBox(result)) {
           setCached(prompt, appName, imageBase64, providerCacheKey, result)
         }
         return result
@@ -884,14 +885,18 @@ async function runGrounding(
   imageSize: ImageSize | null,
   controller: AbortController,
   provider: ActiveProvider,
+  skipRag = false,
 ): Promise<OllamaResult> {
   let webContext = ''
   let desktopGoal = false
+  let ragHit: string | undefined
   if (isGoalQuery(prompt)) {
     const goal = extractGoal(prompt)
     if (isLocalDesktopGoal(goal)) {
       desktopGoal = true
       dbg('[goal] local desktop goal:', goal.slice(0, 80))
+    } else if (skipRag) {
+      dbg('[rag] skipped by user request - model-only grounding')
     } else {
       // ── RAG: hybrid on-device retrieval (lexical recall + semantic rerank) ─
       const ragResults = await retrieve(goal, {
@@ -903,6 +908,7 @@ async function runGrounding(
         const top = ragResults[0]
         dbg('[rag] HIT', top.score.toFixed(2), '(lex', top.lexical.toFixed(2), 'sem', top.semantic.toFixed(2), ') |', top.entry.id)
         webContext = formatRetrieved(ragResults)
+        ragHit = top.entry.title
       } else {
         // Nothing matched locally → fall back to the web. This sends only the
         // typed goal text to a search engine (never the screen) and is purely
@@ -919,6 +925,20 @@ async function runGrounding(
     }
   }
 
+  const inner = await runGroundingInner(prompt, imageBase64, appName, imageSize, controller, provider, webContext, desktopGoal)
+  return ragHit ? { ...inner, ragHit } : inner
+}
+
+async function runGroundingInner(
+  prompt: string,
+  imageBase64: string,
+  appName: string,
+  imageSize: ImageSize | null,
+  controller: AbortController,
+  provider: ActiveProvider,
+  webContext: string,
+  desktopGoal: boolean,
+): Promise<OllamaResult> {
   const result = await callVisionProvider(provider, prompt, imageBase64, appName, imageSize, 'locate', controller.signal, webContext, desktopGoal)
   const usable = isSupportedVisualResult(result)
   let understoodButUnlocalized: OllamaResult | null = !isZeroBox(result) && !usable ? result : null

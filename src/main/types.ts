@@ -8,12 +8,16 @@ export interface OllamaResult {
   source?: 'uia' | 'ollama' | 'cli' | 'cross_checked' | 'verified_crop' | 'anthropic' | 'openai' | 'gemini' | 'openai-compat'
   confidence?: number
   verified?: boolean
+  /** Title of the RAG guide that was injected as context, if any. */
+  ragHit?: string
 }
 
 export interface OllamaQueryPayload {
   prompt: string
   imageBase64: string
   appName?: string
+  /** When true, skip RAG guide injection and let the model reason from the screenshot alone. */
+  skipRag?: boolean
 }
 
 // ── Provider configs ────────────────────────────────────────────────────────
