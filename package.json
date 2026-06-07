@@ -1,9 +1,12 @@
 {
   "name": "cue",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "Invisible AI visual guide overlay for complex software",
   "license": "MIT",
-  "author": "ynonF",
+  "author": {
+    "name": "ynonF",
+    "email": "ynonfaingelernt@gmail.com"
+  },
   "homepage": "https://github.com/ynonF/cue#readme",
   "repository": {
     "type": "git",
