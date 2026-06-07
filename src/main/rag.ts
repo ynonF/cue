@@ -2094,6 +2094,20 @@ Or: File > Print > choose "Microsoft Print to PDF" as the printer > Print.`,
 4. To unfreeze: View > Freeze Panes > Unfreeze Panes.`,
   },
 
+  {
+    id: 'excel-pivot-table',
+    app: 'Microsoft Excel',
+    title: 'Create a PivotTable in Microsoft Excel',
+    keywords: ['excel', 'microsoft excel', 'pivot table', 'pivottable', 'summarize', 'group data', 'analyze data'],
+    content: `To create a PivotTable in Excel:
+1. Click anywhere inside the data range and make sure the first row contains headers.
+2. Open the Insert tab and click PivotTable.
+3. Confirm the selected table or range, choose New Worksheet, and click OK.
+4. In the PivotTable Fields panel, drag fields into Rows, Columns, Values, and Filters.
+5. Use the dropdown beside a Values field to change Sum to Count, Average, or another calculation.
+6. Use PivotTable Design to adjust the layout and formatting.`,
+  },
+
   // ── Microsoft PowerPoint ──────────────────────────────────────────────────
 
   {
@@ -2392,6 +2406,34 @@ For offline access: File > Make Available Offline (requires Google Docs offline 
 4. To freeze headers, select View > Freeze.
 5. Choose 1 row, 2 rows, or Up to current row.
 6. Frozen rows stay visible while scrolling through the sheet.`,
+  },
+
+  {
+    id: 'gsheets-table',
+    app: 'Google Sheets',
+    title: 'Create and format a table in Google Sheets',
+    keywords: ['google sheets', 'sheets', 'create table', 'table', 'format as table', 'structured data', 'spreadsheet'],
+    content: `To create a table in Google Sheets:
+1. Select the cells containing your data, including the header row.
+2. Open Format > Convert to table, or use Insert > Table when that option is available.
+3. Confirm the selected range and whether the table has headers.
+4. Choose a table style and column types.
+5. Use the header menus to sort, filter, or change column settings.
+6. If table features are unavailable, use Format > Alternating colors and Data > Create a filter.`,
+  },
+
+  {
+    id: 'gsheets-font-size',
+    app: 'Google Sheets',
+    title: 'Increase font size in Google Sheets',
+    keywords: ['google sheets', 'sheets', 'font size', 'increase font', 'larger text', 'text size', 'format text'],
+    content: `To increase font size in Google Sheets:
+1. Select the cell or range whose text you want to resize.
+2. Find the font-size box in the toolbar, usually showing a number such as 10.
+3. Click the plus button beside it, or open the size box and enter a larger number.
+4. Press Enter to apply a typed size.
+5. To resize all cells, click the blank square above row 1 and left of column A first.
+6. Use Format > Theme if you want to change the spreadsheet's overall text style.`,
   },
 
   // ── Google Slides ─────────────────────────────────────────────────────────
@@ -8260,6 +8302,7 @@ function appAliases(app: string): Set<string> {
   if (app === 'Adobe Photoshop') aliases.add('photoshop')
   if (app === 'Adobe Illustrator') aliases.add('illustrator')
   if (app === 'Adobe Lightroom') aliases.add('lightroom')
+  if (app === 'Microsoft Excel') aliases.add('xlsx')
 
   return aliases
 }
@@ -8498,10 +8541,10 @@ export function searchKnowledge(query: string, minScore = 0.15, appHint = ''): R
     // blender" could match DaVinci's "render/export" entry just as strongly.
     if (queryApps.size > 0) {
       if (queryApps.has(ie.entry.app)) score = Math.min(1, score + 0.18)
-      else score *= 0.45   // strongly penalise wrong-app entries
+      else score *= 0.30   // strongly penalise wrong-app entries
     } else if (appHint) {
       if (appHintMatches(ie, appHint)) score = Math.min(1, score + 0.35)
-      else score *= 0.45   // keep generic task matches inside the active app
+      else score *= 0.30   // keep generic task matches inside the active app
     }
     if (score >= minScore && (!best || score > best.score)) {
       best = { entry: ie.entry, score }
@@ -8763,17 +8806,23 @@ function scoreAllLexical(query: string, appHint: string): ScoredEntry[] {
     // below stay meaningful instead of everything pinning at 1.0 with ties
     // decided by insertion order.
     let raw = base * 0.82
+    // Intent (shortcut / troubleshoot / Resolve page) + title specificity applied
+    // FIRST so that the app-targeting penalty below discounts all additive boosts.
+    // Previously the penalty ran before titleSpecificity, letting a wrong-app entry
+    // with a matching title word (e.g. PDF-XChange "editor" matching "edit this
+    // file") claw back above the threshold after the penalty.
+    raw = applyIntentBoost(raw, ie.entry, intent)
+    raw += 0.18 * titleSpecificity(ie, queryTokens)
     // App targeting. The active window (appHint) is the strongest signal; an
     // entry for the app on screen is boosted and never penalised, even when a
     // generic query word (e.g. "clip") looks like another app's name.
+    // Penalty reduced to 0.30 (was 0.45) so that even a max-scoring cross-app
+    // entry (raw ≈ 1.0) cannot clear the 0.35 minScore threshold.
     const matchesHint = !!appHint && appHintMatches(ie, appHint)
     const matchesQueryApp = queryApps.size > 0 && queryApps.has(ie.entry.app)
     if (matchesHint) raw += 0.14
     else if (matchesQueryApp) raw += 0.09
-    else if (queryApps.size > 0 || appHint) raw *= 0.45
-    // Intent (shortcut / troubleshoot / Resolve page) + title specificity.
-    raw = applyIntentBoost(raw, ie.entry, intent)
-    raw += 0.18 * titleSpecificity(ie, queryTokens)
+    else if (queryApps.size > 0 || appHint) raw *= 0.30
     return { entry: ie.entry, raw, lexical: Math.min(1, raw) }
   })
   scored.sort((a, b) => b.raw - a.raw)
@@ -8829,6 +8878,8 @@ const HYBRID_POOL = 16          // candidates fed into the reranker
 const HYBRID_LEX_WEIGHT = 0.45  // fusion weights (sum to 1)
 const HYBRID_SEM_WEIGHT = 0.55
 const HYBRID_SEM_MIN = 0.62     // a semantic-only rescue must clear this
+const HYBRID_SEM_LEX_FLOOR = 0.08 // semantic rescue still needs a small task-word anchor
+const BROWSER_CONTAINER_APPS = new Set(['Google Chrome', 'Firefox', 'Opera / Opera GX', 'Brave'])
 
 /** Does an app name match the active-window hint? (Same test as appHintMatches,
  *  but taking a raw app string so it works on plain results.) */
@@ -8850,6 +8901,30 @@ function buildPool(lex: ScoredEntry[], appHint: string): ScoredEntry[] {
   }
   pool.sort((a, b) => b.raw - a.raw)
   return pool
+}
+
+/**
+ * When the query or active window identifies a known app, do not allow semantic
+ * similarity to resurrect guides from another app. This still permits generic
+ * retrieval when Cue cannot identify the active software.
+ */
+function contextApps(query: string, appHint: string): Set<string> | null {
+  const queryApps = appsMentionedInQuery(query)
+  if (queryApps.size > 0) return queryApps
+  if (!appHint) return null
+
+  const activeApps = new Set<string>()
+  for (const ie of INDEX) {
+    if (appMatchesHint(ie.entry.app, appHint)) activeApps.add(ie.entry.app)
+  }
+  const contentApps = new Set([...activeApps].filter(app => !BROWSER_CONTAINER_APPS.has(app)))
+  if (contentApps.size > 0) return contentApps
+  return activeApps.size > 0 ? activeApps : null
+}
+
+function isVagueContextQuery(query: string): boolean {
+  return /^(?:how\s+to\s+|how\s+do\s+i\s+|please\s+)?(?:edit|open|use|change|fix|work\s+with)\s+(?:this|the|my)\s+(?:file|document|app|application|program|window)\??$/i
+    .test(query.trim())
 }
 
 /** Lexical-only ranking: order by the unclamped raw score so intent/specificity
@@ -8877,6 +8952,8 @@ export async function retrieve(
   const topK = opts.topK ?? 3
   const minScore = opts.minScore ?? 0.35
   const useEmbeddings = opts.useEmbeddings ?? true
+
+  if (isVagueContextQuery(query)) return []
 
   const lex = scoreAllLexical(query, appHint)
   if (lex.length === 0) return []
@@ -8922,10 +8999,18 @@ export async function retrieve(
     ranked = lexicalRanking(pool)
   }
 
+  const allowedApps = contextApps(query, appHint)
+  const contextRanked = allowedApps
+    ? ranked.filter(r => allowedApps.has(r.entry.app))
+    : ranked
+
   // Keep a candidate if EITHER signal is confident: lexical precision filters
   // out nonsense, while a strong semantic match rescues meaning the keywords
   // missed (e.g. "make my clip black and white" → colour-grade guide).
-  const kept = ranked.filter(r => r.lexical >= minScore || r.semantic >= HYBRID_SEM_MIN)
+  const kept = contextRanked.filter(r =>
+    r.lexical >= minScore ||
+    (r.semantic >= HYBRID_SEM_MIN && r.lexical >= HYBRID_SEM_LEX_FLOOR),
+  )
   return kept.slice(0, topK)
 }
 
